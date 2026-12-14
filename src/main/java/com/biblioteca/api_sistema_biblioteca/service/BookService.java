@@ -33,6 +33,12 @@ public class BookService {
         return bookRepository.findAll(pageable);
     }
 
+    public Book getBookById(Long id) {
+        return bookRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException(
+                        "Error: El libro con ID " + id + " no existe"));
+    }
+
     public Book addBook(CreateBookRequest request) {
         User owner = userRepository.findById(request.getUserId())
                 .orElseThrow(() -> new RuntimeException("Error: El usuario con ID " + request.getUserId() + " no existe."));

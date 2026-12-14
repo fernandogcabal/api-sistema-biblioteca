@@ -8,6 +8,8 @@ import com.biblioteca.api_sistema_biblioteca.repository.UserRepository;
 import com.biblioteca.api_sistema_biblioteca.util.ValidationUtil;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.nio.CharBuffer;
 import java.nio.charset.StandardCharsets;
@@ -48,7 +50,7 @@ public class UserService {
 
     public AuthResponse loginUser(LoginRequest request) {
         User user = userRepository.findByUsername(request.getUsername())
-                .orElseThrow(() -> new RuntimeException("Invalid credentials"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid credentials"));
 
         byte[] passwordBytes = StandardCharsets.UTF_8.encode(CharBuffer.wrap(request.getPassword())).array();
         String rawPassword = new String(passwordBytes, StandardCharsets.UTF_8);
@@ -59,7 +61,7 @@ public class UserService {
         Arrays.fill(request.getPassword(), '0');
 
         if (!matches) {
-            throw new RuntimeException("Invalid credentials");
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid credentials");
         }
 
         String token = jwtService.generateToken(user.getUsername());
