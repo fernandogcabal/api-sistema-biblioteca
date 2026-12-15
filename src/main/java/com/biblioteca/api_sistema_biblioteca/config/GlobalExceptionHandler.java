@@ -42,9 +42,9 @@ public class GlobalExceptionHandler {
         return new ResponseEntity<>(response, HttpStatus.BAD_REQUEST);
     }
 
-    // 2. Captura errores de lógica de negocio o runtime
+    // 2. Captura errores de lógica de negocio con un status HTTP explícito (404, 401, ...)
     @ExceptionHandler(ResponseStatusException.class)
-    public ResponseEntity<Map<String, Object>> handleRuntimeException(ResponseStatusException ex) {
+    public ResponseEntity<Map<String, Object>> handleResponseStatusException(ResponseStatusException ex) {
         HttpStatus status = HttpStatus.valueOf(ex.getStatusCode().value());
 
         Map<String, Object> response = new HashMap<>();
@@ -54,6 +54,21 @@ public class GlobalExceptionHandler {
         response.put("message", ex.getReason());
 
         return new ResponseEntity<>(response, ex.getStatusCode());
+    }
+
+    // Fallback para cualquier otro RuntimeException no mapeado (p. ej. NullPointerException).
+    // Sin este handler, Spring redirige a /error y Spring Security responde 403 a usuarios anónimos.
+    // Spring elige el handler más específico, así que ResponseStatusException e
+    // IllegalArgumentException siguen usando sus propios handlers.
+    @ExceptionHandler(RuntimeException.class)
+    public ResponseEntity<Map<String, Object>> handleRuntimeException(RuntimeException ex) {
+        Map<String, Object> response = new HashMap<>();
+        response.put("timestamp", LocalDateTime.now());
+        response.put("status", HttpStatus.INTERNAL_SERVER_ERROR.value());
+        response.put("error", "Error en el Servidor");
+        response.put("message", ex.getMessage());
+
+        return new ResponseEntity<>(response, HttpStatus.INTERNAL_SERVER_ERROR);
     }
 
     // Captura errores de validación manual (ValidationUtil lanza IllegalArgumentException).

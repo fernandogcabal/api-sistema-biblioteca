@@ -49,6 +49,10 @@ public class UserService {
     }
 
     public AuthResponse loginUser(LoginRequest request) {
+        if (request.getPassword() == null || request.getPassword().length == 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Password is required");
+        }
+
         User user = userRepository.findByUsername(request.getUsername())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid credentials"));
 
@@ -74,7 +78,7 @@ public class UserService {
      */
     public User findByUsername(String username) {
         return userRepository.findByUsername(username)
-                .orElseThrow(() -> new RuntimeException("User not found"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
     }
 
     /**
@@ -84,7 +88,7 @@ public class UserService {
     public User updateUser(String currentUsername, UserRegisterRequest request) {
         // 1. Buscar el usuario existente en la base de datos
         User existingUser = userRepository.findByUsername(currentUsername)
-                .orElseThrow(() -> new RuntimeException("User not found"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
 
         ValidationUtil.validateUsername(request.getUsername());
         ValidationUtil.validateEmail(request.getEmail());

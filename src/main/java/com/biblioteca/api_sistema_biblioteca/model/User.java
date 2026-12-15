@@ -1,5 +1,6 @@
 package com.biblioteca.api_sistema_biblioteca.model;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -29,6 +30,7 @@ public class User {
     // Guardamos el hash de la contraseña como String en la base de datos,
     // pero en el flujo de autenticación usaremos char[] como solicitaste.
     @Column(name = "password_hash", nullable = false, length = 255)
+    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
     private String passwordHash;
 
     @OneToMany(mappedBy = "user", cascade = CascadeType.ALL, orphanRemoval = true)

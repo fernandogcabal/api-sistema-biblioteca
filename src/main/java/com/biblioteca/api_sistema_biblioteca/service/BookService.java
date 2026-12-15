@@ -9,7 +9,9 @@ import com.biblioteca.api_sistema_biblioteca.repository.BookRepository;
 import com.biblioteca.api_sistema_biblioteca.repository.UserRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 
@@ -35,13 +37,13 @@ public class BookService {
 
     public Book getBookById(Long id) {
         return bookRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException(
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
                         "Error: El libro con ID " + id + " no existe"));
     }
 
     public Book addBook(CreateBookRequest request) {
         User owner = userRepository.findById(request.getUserId())
-                .orElseThrow(() -> new RuntimeException("Error: El usuario con ID " + request.getUserId() + " no existe."));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Error: El usuario con ID " + request.getUserId() + " no existe."));
 
         // 💡 Corregido usando .valueOf() para convertir de String a Enum
         Book bookEntity = Book.builder()
@@ -63,10 +65,10 @@ public class BookService {
 
     public Book updateBook(Long id, CreateBookRequest request) {
         Book existingBook = bookRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Error: El libro con ID " + id + " no existe."));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Error: El libro con ID " + id + " no existe."));
 
         User owner = userRepository.findById(request.getUserId())
-                .orElseThrow(() -> new RuntimeException("Error: Usuario no encontrado."));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Error: Usuario no encontrado."));
 
         existingBook.setTitle(request.getTitle());
         existingBook.setAuthor(request.getAuthor());
