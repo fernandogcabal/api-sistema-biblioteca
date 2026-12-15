@@ -52,7 +52,7 @@ public class BookService {
                 .isbn(request.getIsbn())
                 .readingStatus(ReadingStatus.valueOf(request.getReadingStatus()))
                 .format(BookFormat.valueOf(request.getFormat()))
-                .available(request.isAvailable())
+                .available(request.getAvailable() == null || request.getAvailable()) // por defecto: disponible
                 .user(owner)
                 .build();
 
@@ -75,7 +75,9 @@ public class BookService {
         existingBook.setIsbn(request.getIsbn());
         existingBook.setReadingStatus(ReadingStatus.valueOf(request.getReadingStatus())); // Converte String -> Enum
         existingBook.setFormat(BookFormat.valueOf(request.getFormat()));                 // Converte String -> Enum
-        existingBook.setAvailable(request.isAvailable());
+        if (request.getAvailable() != null) { // si no se envía, se conserva el valor actual
+            existingBook.setAvailable(request.getAvailable());
+        }
         existingBook.setUser(owner);
 
         return bookRepository.save(existingBook);

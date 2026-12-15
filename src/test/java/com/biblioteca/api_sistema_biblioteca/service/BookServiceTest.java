@@ -139,6 +139,41 @@ class BookServiceTest {
     }
 
     @Test
+    void testAddBook_AvailableNotSent_DefaultsToTrue() {
+        createBookRequest.setAvailable(null);
+        when(userRepository.findById(1L)).thenReturn(Optional.of(testUser));
+        when(bookRepository.save(any(Book.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        Book result = bookService.addBook(createBookRequest);
+
+        assertTrue(result.isAvailable());
+    }
+
+    @Test
+    void testAddBook_AvailableFalse_IsKept() {
+        createBookRequest.setAvailable(false);
+        when(userRepository.findById(1L)).thenReturn(Optional.of(testUser));
+        when(bookRepository.save(any(Book.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        Book result = bookService.addBook(createBookRequest);
+
+        assertFalse(result.isAvailable());
+    }
+
+    @Test
+    void testUpdateBook_AvailableNotSent_KeepsCurrentValue() {
+        testBook.setAvailable(false);
+        createBookRequest.setAvailable(null);
+        when(bookRepository.findById(1L)).thenReturn(Optional.of(testBook));
+        when(userRepository.findById(1L)).thenReturn(Optional.of(testUser));
+        when(bookRepository.save(any(Book.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        Book result = bookService.updateBook(1L, createBookRequest);
+
+        assertFalse(result.isAvailable());
+    }
+
+    @Test
     void testAddBook_UserNotFound() {
         when(userRepository.findById(999L)).thenReturn(Optional.empty());
         createBookRequest.setUserId(999L);

@@ -53,8 +53,9 @@ All errors go through `GlobalExceptionHandler` and return JSON `{timestamp, stat
 - Passwords are `char[]` in DTOs and are zeroed (`Arrays.fill`) after use; keep that pattern.
 - `CreateBookRequest.readingStatus`/`format` are `String`, converted with `Enum.valueOf` in the service
   (an invalid value becomes `IllegalArgumentException` → 400).
-- Known quirk: `CreateBookRequest.available` is a primitive `boolean`; a request that omits it is rejected
-  by Jackson as malformed JSON (400) before bean validation runs.
+- `CreateBookRequest.available` is an optional `Boolean`: when missing, create defaults to `true` and
+  update keeps the current value. Keep optional request fields as wrapper types (`Boolean`, `Integer`):
+  with Jackson 3 a missing primitive makes the whole body fail as malformed JSON (400) before validation.
 
 ## Testing
 
@@ -69,9 +70,10 @@ All errors go through `GlobalExceptionHandler` and return JSON `{timestamp, stat
   - Mock `JpaMetamodelMappingContext`, because `@EnableJpaAuditing` sits on the main application class.
   - Authenticate by mocking `JwtService` to accept a fake token and sending `Authorization: Bearer <token>`
     (`spring-security-test` is not a dependency).
-  - `JwtAuthenticationFilter` is a `@Component`, so Boot also registers it as a plain servlet filter.
-    In MockMvc that copy runs before the security chain and authenticated requests end up 403.
-    The test disables it with a `FilterRegistrationBean` (`setEnabled(false)`); reuse that setup.
+  - `JwtAuthenticationFilter` is a `@Component`, so Boot would also register it as a plain servlet filter,
+    which runs before the security chain and makes authenticated requests 403. `SecurityConfig` disables
+    that registration (`FilterRegistrationBean.setEnabled(false)`); keep it, and do the same for any new
+    filter bean added to the security chain.
 
 ## Git
 

@@ -13,9 +13,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
-import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.boot.web.servlet.FilterRegistrationBean;
-import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.jpa.mapping.JpaMetamodelMappingContext;
@@ -46,25 +43,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * anónimas (login) no terminan en 403.
  */
 @WebMvcTest(controllers = {BookController.class, UserController.class})
-@Import({SecurityConfig.class, GlobalExceptionHandlerTest.JwtFilterOnlyInSecurityChain.class})
+@Import(SecurityConfig.class)
 class GlobalExceptionHandlerTest {
-
-    /**
-     * JwtAuthenticationFilter es un @Component, así que Spring Boot también lo registra como
-     * filtro de servlet además de dentro de la cadena de Spring Security. En MockMvc esa copia
-     * se ejecuta ANTES de la cadena: autentica, Spring Security reinicia el contexto, y la copia
-     * dentro de la cadena se salta (OncePerRequestFilter "ya se ejecutó") → 403.
-     * Desactivamos el registro como filtro de servlet para que solo corra dentro de la cadena.
-     */
-    @TestConfiguration
-    static class JwtFilterOnlyInSecurityChain {
-        @Bean
-        FilterRegistrationBean<JwtAuthenticationFilter> jwtFilterRegistration(JwtAuthenticationFilter filter) {
-            FilterRegistrationBean<JwtAuthenticationFilter> registration = new FilterRegistrationBean<>(filter);
-            registration.setEnabled(false);
-            return registration;
-        }
-    }
 
     private static final String TOKEN = "fake-token";
     private static final String AUTH_HEADER = "Bearer " + TOKEN;
@@ -246,6 +226,19 @@ class GlobalExceptionHandlerTest {
     }
 
     // ---------- Caso feliz y seguridad (control) ----------
+
+    @Test
+    void bookWithoutAvailableField_isAccepted() throws Exception {
+        when(bookService.addBook(any(CreateBookRequest.class)))
+                .thenReturn(Book.builder().id(1L).title("T").available(true).build());
+
+        mockMvc.perform(post("/api/books")
+                        .header("Authorization", AUTH_HEADER)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"T\",\"author\":\"A\",\"isbn\":\"1234567890\","
+                                + "\"readingStatus\":\"READING\",\"format\":\"EBOOK\",\"userId\":1}"))
+                .andExpect(status().isOk());
+    }
 
     @Test
     void existingBook_returns200() throws Exception {
