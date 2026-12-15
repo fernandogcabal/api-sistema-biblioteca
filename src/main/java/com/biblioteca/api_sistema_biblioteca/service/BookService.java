@@ -43,7 +43,7 @@ public class BookService {
 
     public Book addBook(CreateBookRequest request) {
         User owner = userRepository.findById(request.getUserId())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Error: El usuario con ID " + request.getUserId() + " no existe."));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Error: El usuario con ID " + request.getUserId() + " no existe."));
 
         // 💡 Corregido usando .valueOf() para convertir de String a Enum
         Book bookEntity = Book.builder()
@@ -68,7 +68,7 @@ public class BookService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Error: El libro con ID " + id + " no existe."));
 
         User owner = userRepository.findById(request.getUserId())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Error: Usuario no encontrado."));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Error: Usuario no encontrado."));
 
         existingBook.setTitle(request.getTitle());
         existingBook.setAuthor(request.getAuthor());
