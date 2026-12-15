@@ -17,6 +17,8 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.Arrays;
 import java.util.Optional;
@@ -65,8 +67,8 @@ class BookServiceTest {
         createBookRequest.setTitle("Test Book");
         createBookRequest.setAuthor("Test Author");
         createBookRequest.setIsbn("978-3-16-148410-0");
-        createBookRequest.setReadingStatus(ReadingStatus.READING);
-        createBookRequest.setFormat(BookFormat.PHYSICAL);
+        createBookRequest.setReadingStatus(ReadingStatus.READING.name());
+        createBookRequest.setFormat(BookFormat.PHYSICAL.name());
         createBookRequest.setAvailable(true);
         createBookRequest.setUserId(1L);
     }
@@ -78,7 +80,7 @@ class BookServiceTest {
 
         when(bookRepository.findAll(pageable)).thenReturn(bookPage);
 
-        Page<Book> result = bookService.getAllBooks(pageable);
+        Page<Book> result = bookService.getAllBooks(null, pageable);
 
         assertNotNull(result);
         assertEquals(1, result.getTotalElements());
@@ -93,11 +95,31 @@ class BookServiceTest {
 
         when(bookRepository.findAll(pageable)).thenReturn(emptyPage);
 
-        Page<Book> result = bookService.getAllBooks(pageable);
+        Page<Book> result = bookService.getAllBooks(null, pageable);
 
         assertNotNull(result);
         assertEquals(0, result.getTotalElements());
         verify(bookRepository, times(1)).findAll(pageable);
+    }
+
+    @Test
+    void testGetBookById_Success() {
+        when(bookRepository.findById(1L)).thenReturn(Optional.of(testBook));
+
+        Book result = bookService.getBookById(1L);
+
+        assertEquals("Test Book", result.getTitle());
+    }
+
+    @Test
+    void testGetBookById_NotFound() {
+        when(bookRepository.findById(999L)).thenReturn(Optional.empty());
+
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+                () -> bookService.getBookById(999L));
+
+        assertEquals(HttpStatus.NOT_FOUND, ex.getStatusCode());
+        assertTrue(ex.getReason().contains("El libro con ID 999"));
     }
 
     @Test
@@ -121,9 +143,12 @@ class BookServiceTest {
         when(userRepository.findById(999L)).thenReturn(Optional.empty());
         createBookRequest.setUserId(999L);
 
-        assertThrows(RuntimeException.class, () -> bookService.addBook(createBookRequest),
-                "Error: El usuario con ID");
-        
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+                () -> bookService.addBook(createBookRequest));
+
+        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
+        assertTrue(ex.getReason().contains("El usuario con ID 999"));
+
         verify(userRepository, times(1)).findById(999L);
         verify(bookRepository, never()).save(any(Book.class));
     }
@@ -141,8 +166,8 @@ class BookServiceTest {
         updateRequest.setTitle("Updated Title");
         updateRequest.setAuthor("Updated Author");
         updateRequest.setIsbn("978-0-12-345678-9");
-        updateRequest.setReadingStatus(ReadingStatus.COMPLETED);
-        updateRequest.setFormat(BookFormat.EBOOK);
+        updateRequest.setReadingStatus(ReadingStatus.COMPLETED.name());
+        updateRequest.setFormat(BookFormat.EBOOK.name());
         updateRequest.setAvailable(false);
         updateRequest.setUserId(1L);
 
@@ -179,9 +204,12 @@ class BookServiceTest {
     void testUpdateBook_BookNotFound() {
         when(bookRepository.findById(999L)).thenReturn(Optional.empty());
 
-        assertThrows(RuntimeException.class, () -> bookService.updateBook(999L, createBookRequest),
-                "Error: El libro con ID");
-        
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+                () -> bookService.updateBook(999L, createBookRequest));
+
+        assertEquals(HttpStatus.NOT_FOUND, ex.getStatusCode());
+        assertTrue(ex.getReason().contains("El libro con ID 999"));
+
         verify(bookRepository, times(1)).findById(999L);
         verify(bookRepository, never()).save(any(Book.class));
     }
@@ -192,9 +220,12 @@ class BookServiceTest {
         when(userRepository.findById(999L)).thenReturn(Optional.empty());
         createBookRequest.setUserId(999L);
 
-        assertThrows(RuntimeException.class, () -> bookService.updateBook(1L, createBookRequest),
-                "Error: Usuario no encontrado");
-        
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+                () -> bookService.updateBook(1L, createBookRequest));
+
+        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
+        assertTrue(ex.getReason().contains("Usuario no encontrado"));
+
         verify(bookRepository, times(1)).findById(1L);
         verify(userRepository, times(1)).findById(999L);
         verify(bookRepository, never()).save(any(Book.class));

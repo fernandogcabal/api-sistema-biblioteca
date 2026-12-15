@@ -12,7 +12,9 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.Optional;
 
@@ -88,8 +90,39 @@ class UserServiceTest {
 
         when(userRepository.findByUsername("nonexistent")).thenReturn(Optional.empty());
 
-        assertThrows(RuntimeException.class, () -> userService.loginUser(loginRequest),
-                "Credenciales inválidas");
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+                () -> userService.loginUser(loginRequest));
+
+        assertEquals(HttpStatus.UNAUTHORIZED, ex.getStatusCode());
+        assertEquals("Invalid credentials", ex.getReason());
+    }
+
+    @Test
+    void testLoginUser_NullPassword() {
+        LoginRequest loginRequest = new LoginRequest();
+        loginRequest.setUsername("testuser");
+        loginRequest.setPassword(null);
+
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+                () -> userService.loginUser(loginRequest));
+
+        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
+        assertEquals("Password is required", ex.getReason());
+        verifyNoInteractions(userRepository);
+    }
+
+    @Test
+    void testLoginUser_EmptyPassword() {
+        LoginRequest loginRequest = new LoginRequest();
+        loginRequest.setUsername("testuser");
+        loginRequest.setPassword(new char[0]);
+
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+                () -> userService.loginUser(loginRequest));
+
+        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
+        assertEquals("Password is required", ex.getReason());
+        verifyNoInteractions(userRepository);
     }
 
     @Test
@@ -100,8 +133,11 @@ class UserServiceTest {
 
         when(userRepository.findByUsername("testuser")).thenReturn(Optional.of(testUser));
 
-        assertThrows(RuntimeException.class, () -> userService.loginUser(loginRequest),
-                "Credenciales inválidas");
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+                () -> userService.loginUser(loginRequest));
+
+        assertEquals(HttpStatus.UNAUTHORIZED, ex.getStatusCode());
+        assertEquals("Invalid credentials", ex.getReason());
     }
 
     @Test
@@ -119,8 +155,11 @@ class UserServiceTest {
     void testFindByUsername_NotFound() {
         when(userRepository.findByUsername("nonexistent")).thenReturn(Optional.empty());
 
-        assertThrows(RuntimeException.class, () -> userService.findByUsername("nonexistent"),
-                "Usuario no encontrado");
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+                () -> userService.findByUsername("nonexistent"));
+
+        assertEquals(HttpStatus.NOT_FOUND, ex.getStatusCode());
+        assertEquals("User not found", ex.getReason());
     }
 
     @Test
@@ -178,8 +217,12 @@ class UserServiceTest {
 
         when(userRepository.findByUsername("testuser")).thenReturn(Optional.empty());
 
-        assertThrows(RuntimeException.class, () -> userService.updateUser("testuser", updateRequest),
-                "Usuario no encontrado");
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+                () -> userService.updateUser("testuser", updateRequest));
+
+        assertEquals(HttpStatus.NOT_FOUND, ex.getStatusCode());
+        assertEquals("User not found", ex.getReason());
+        verify(userRepository, never()).save(any(User.class));
     }
 }
 
