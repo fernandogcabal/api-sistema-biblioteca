@@ -1,6 +1,7 @@
 package com.biblioteca.api_sistema_biblioteca.config;
 
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -162,6 +163,19 @@ public class GlobalExceptionHandler {
             }
         }
         return null;
+    }
+
+    // Captura actualizaciones sobre datos que otra petición modificó mientras tanto (@Version).
+    // Sin este handler, el fallback de RuntimeException respondería 500.
+    @ExceptionHandler(OptimisticLockingFailureException.class)
+    public ResponseEntity<Map<String, Object>> handleOptimisticLocking(OptimisticLockingFailureException ex) {
+        Map<String, Object> response = new HashMap<>();
+        response.put("timestamp", LocalDateTime.now());
+        response.put("status", HttpStatus.CONFLICT.value());
+        response.put("error", HttpStatus.CONFLICT.getReasonPhrase());
+        response.put("message", "El recurso fue modificado por otra petición. Vuelve a cargarlo e inténtalo de nuevo");
+
+        return new ResponseEntity<>(response, HttpStatus.CONFLICT);
     }
 
     // 3. Captura errores de validación en parámetros sueltos (GET RequestParams / PathVariables)

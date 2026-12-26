@@ -17,6 +17,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.jpa.mapping.JpaMetamodelMappingContext;
 import org.springframework.http.HttpStatus;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -225,6 +226,22 @@ class GlobalExceptionHandlerTest {
                         .content(VALID_BOOK_JSON))
                 .andExpect(status().isInternalServerError())
                 .andExpect(jsonPath("$.message").value("No se pudieron guardar los datos"));
+    }
+
+    @Test
+    void concurrentUpdate_returns409() throws Exception {
+        // Otra petición guardó el libro entre la lectura y el guardado de esta (@Version no coincide).
+        when(bookService.updateBook(anyLong(), any(CreateBookRequest.class)))
+                .thenThrow(new ObjectOptimisticLockingFailureException(Book.class, 1L));
+
+        mockMvc.perform(put("/api/books/1")
+                        .header("Authorization", AUTH_HEADER)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(VALID_BOOK_JSON))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.status").value(409))
+                .andExpect(jsonPath("$.message")
+                        .value("El recurso fue modificado por otra petición. Vuelve a cargarlo e inténtalo de nuevo"));
     }
 
     // Imita lo que llega en producción: Spring envuelve el SQLException del driver (con su SQLState).

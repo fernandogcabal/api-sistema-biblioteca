@@ -44,6 +44,8 @@ token → 403) happen before any controller runs, so they do not use that handle
     (unique username/email/isbn). Class `22` (data the database cannot store) becomes 400, any other
     integrity error 500. The handler reads the SQLState from the cause chain; tests must wrap a
     `SQLException` with a SQLState, or the handler cannot tell the cases apart.
+  - 409 also comes from `OptimisticLockingFailureException`: `Book` has a `@Version` field, so an update
+    that lost a race with another save is rejected instead of silently overwriting it.
 - The `RuntimeException` handler is a 500 fallback and must stay. Without it, unhandled exceptions
   are forwarded to `/error`, which requires authentication, so anonymous callers get a misleading 403.
 - Any Spring exception that is a `RuntimeException` (e.g. `MethodArgumentTypeMismatchException`,
