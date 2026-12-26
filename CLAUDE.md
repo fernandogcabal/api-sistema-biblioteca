@@ -31,14 +31,19 @@ The README's structure section is outdated (there is no `AuthController` or `sec
 
 ## Error handling conventions
 
-All errors go through `GlobalExceptionHandler` and return JSON `{timestamp, status, error, message}`
-(validation errors use `messages` instead of `message`).
+Errors thrown by controllers and services go through `GlobalExceptionHandler` and return JSON
+`{timestamp, status, error, message}` (validation errors use `messages` instead of `message`).
+Rejections from the Spring Security filter chain (e.g. a protected endpoint called without a valid
+token → 403) happen before any controller runs, so they do not use that handler or that JSON shape.
 
 - In services, throw `ResponseStatusException` with an explicit status, never a bare `RuntimeException`.
   - 404: the resource **in the URL** does not exist.
   - 400: bad input, including an ID **in the request body** that does not exist.
   - 401: bad credentials (`"Invalid credentials"`, same message for unknown user and wrong password).
-  - 409: comes automatically from `DataIntegrityViolationException` (unique username/email/isbn).
+  - 409: comes automatically from `DataIntegrityViolationException` when its SQLState is `23505`
+    (unique username/email/isbn). Class `22` (data the database cannot store) becomes 400, any other
+    integrity error 500. The handler reads the SQLState from the cause chain; tests must wrap a
+    `SQLException` with a SQLState, or the handler cannot tell the cases apart.
 - The `RuntimeException` handler is a 500 fallback and must stay. Without it, unhandled exceptions
   are forwarded to `/error`, which requires authentication, so anonymous callers get a misleading 403.
 - Any Spring exception that is a `RuntimeException` (e.g. `MethodArgumentTypeMismatchException`,

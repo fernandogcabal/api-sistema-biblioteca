@@ -22,6 +22,8 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.sql.SQLException;
+
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.never;
@@ -184,7 +186,7 @@ class GlobalExceptionHandlerTest {
     @Test
     void duplicateValue_onAnonymousRegister_returns409WithoutSqlDetails() throws Exception {
         when(userService.registerUser(any(UserRegisterRequest.class)))
-                .thenThrow(new DataIntegrityViolationException(
+                .thenThrow(dataIntegrityViolation("23505",
                         "duplicate key value violates unique constraint \"users_username_key\""));
 
         mockMvc.perform(post("/api/users")
@@ -195,6 +197,40 @@ class GlobalExceptionHandlerTest {
                 .andExpect(jsonPath("$.error").value("Conflict"))
                 .andExpect(jsonPath("$.message")
                         .value("El recurso entra en conflicto con datos existentes (valor duplicado)"));
+    }
+
+    @Test
+    void unstorableData_returns400NotDuplicate() throws Exception {
+        // SQLState 22021: p. ej. un carácter NUL en el título, que PostgreSQL no puede guardar.
+        when(bookService.addBook(any(CreateBookRequest.class)))
+                .thenThrow(dataIntegrityViolation("22021", "invalid byte sequence for encoding \"UTF8\": 0x00"));
+
+        mockMvc.perform(post("/api/books")
+                        .header("Authorization", AUTH_HEADER)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(VALID_BOOK_JSON))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Los datos enviados no son válidos"));
+    }
+
+    @Test
+    void otherIntegrityViolation_returns500WithoutSqlDetails() throws Exception {
+        // SQLState 23502: NOT NULL violado, es un error del servidor y no un duplicado.
+        when(bookService.addBook(any(CreateBookRequest.class)))
+                .thenThrow(dataIntegrityViolation("23502", "null value in column \"user_id\" violates not-null constraint"));
+
+        mockMvc.perform(post("/api/books")
+                        .header("Authorization", AUTH_HEADER)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(VALID_BOOK_JSON))
+                .andExpect(status().isInternalServerError())
+                .andExpect(jsonPath("$.message").value("No se pudieron guardar los datos"));
+    }
+
+    // Imita lo que llega en producción: Spring envuelve el SQLException del driver (con su SQLState).
+    private static DataIntegrityViolationException dataIntegrityViolation(String sqlState, String sqlMessage) {
+        return new DataIntegrityViolationException("could not execute statement",
+                new SQLException(sqlMessage, sqlState));
     }
 
     // ---------- 500 fallback ----------

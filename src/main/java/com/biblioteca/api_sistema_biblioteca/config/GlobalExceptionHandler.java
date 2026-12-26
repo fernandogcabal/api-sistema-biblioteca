@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.server.ResponseStatusException;
+import java.sql.SQLException;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -117,18 +118,50 @@ public class GlobalExceptionHandler {
         return new ResponseEntity<>(response, HttpStatus.BAD_REQUEST);
     }
 
-    // Captura violaciones de restricciones de la base de datos, principalmente valores únicos
-    // duplicados (username, email, isbn). Sin este handler, el fallback respondería 500.
+    // Captura errores de integridad de la base de datos. Spring usa esta excepción para varios casos,
+    // así que se distingue por el SQLState de PostgreSQL:
+    //   23505 (valor único duplicado: username, email, isbn) -> 409
+    //   clase 22 (dato que la base no puede guardar, p. ej. un carácter NUL en un texto) -> 400
+    //   cualquier otro (NOT NULL, clave foránea...) -> 500, es un error del servidor
     // No se expone ex.getMessage() porque incluye SQL y nombres de tablas/constraints.
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<Map<String, Object>> handleDataIntegrityViolation(DataIntegrityViolationException ex) {
+        String sqlState = findSqlState(ex);
+
+        HttpStatus status;
+        String message;
+        if (UNIQUE_VIOLATION.equals(sqlState)) {
+            status = HttpStatus.CONFLICT;
+            message = "El recurso entra en conflicto con datos existentes (valor duplicado)";
+        } else if (sqlState != null && sqlState.startsWith(DATA_EXCEPTION_CLASS)) {
+            status = HttpStatus.BAD_REQUEST;
+            message = "Los datos enviados no son válidos";
+        } else {
+            status = HttpStatus.INTERNAL_SERVER_ERROR;
+            message = "No se pudieron guardar los datos";
+        }
+
         Map<String, Object> response = new HashMap<>();
         response.put("timestamp", LocalDateTime.now());
-        response.put("status", HttpStatus.CONFLICT.value());
-        response.put("error", HttpStatus.CONFLICT.getReasonPhrase());
-        response.put("message", "El recurso entra en conflicto con datos existentes (valor duplicado)");
+        response.put("status", status.value());
+        response.put("error", status.getReasonPhrase());
+        response.put("message", message);
 
-        return new ResponseEntity<>(response, HttpStatus.CONFLICT);
+        return new ResponseEntity<>(response, status);
+    }
+
+    private static final String UNIQUE_VIOLATION = "23505";
+    private static final String DATA_EXCEPTION_CLASS = "22";
+
+    // Recorre la cadena de causas hasta el SQLException del driver
+    // (DataIntegrityViolationException -> excepción de Hibernate -> PSQLException).
+    private static String findSqlState(Throwable ex) {
+        for (Throwable cause = ex; cause != null; cause = cause.getCause()) {
+            if (cause instanceof SQLException sqlEx && sqlEx.getSQLState() != null) {
+                return sqlEx.getSQLState();
+            }
+        }
+        return null;
     }
 
     // 3. Captura errores de validación en parámetros sueltos (GET RequestParams / PathVariables)
