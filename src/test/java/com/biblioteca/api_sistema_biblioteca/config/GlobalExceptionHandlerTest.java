@@ -15,6 +15,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.data.jpa.mapping.JpaMetamodelMappingContext;
 import org.springframework.http.HttpStatus;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
@@ -25,11 +26,16 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.sql.SQLException;
 
+import java.util.List;
+
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -54,7 +60,7 @@ class GlobalExceptionHandlerTest {
 
     private static final String VALID_BOOK_JSON = """
             {"title":"T","author":"A","isbn":"1234567890",
-             "readingStatus":"READING","format":"EBOOK","available":true,"userId":1}
+             "readingStatus":"READING","format":"EBOOK","available":true}
             """;
 
     @Autowired
@@ -91,7 +97,7 @@ class GlobalExceptionHandlerTest {
                 .andExpect(jsonPath("$.error").value("Bad Request"))
                 .andExpect(jsonPath("$.message").value("El parámetro 'id' debe ser de tipo Long"));
 
-        verify(bookService, never()).getBookById(anyLong());
+        verify(bookService, never()).getBookById(anyLong(), any());
     }
 
     @Test
@@ -122,7 +128,7 @@ class GlobalExceptionHandlerTest {
                         .header("Authorization", AUTH_HEADER)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"title\":\"\",\"author\":\"A\",\"isbn\":\"1234567890\","
-                                + "\"readingStatus\":\"READING\",\"format\":\"EBOOK\",\"available\":true,\"userId\":1}"))
+                                + "\"readingStatus\":\"READING\",\"format\":\"EBOOK\",\"available\":true}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error").value("Validación Fallida"))
                 .andExpect(jsonPath("$.messages.title[0]").value("El título no puede estar vacío."));
@@ -130,7 +136,7 @@ class GlobalExceptionHandlerTest {
 
     @Test
     void illegalArgument_returns400() throws Exception {
-        when(bookService.addBook(any(CreateBookRequest.class)))
+        when(bookService.addBook(any(CreateBookRequest.class), any()))
                 .thenThrow(new IllegalArgumentException("No enum constant READ"));
 
         mockMvc.perform(post("/api/books")
@@ -139,20 +145,6 @@ class GlobalExceptionHandlerTest {
                         .content(VALID_BOOK_JSON))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("No enum constant READ"));
-    }
-
-    @Test
-    void unknownUserIdInBody_returns400() throws Exception {
-        when(bookService.addBook(any(CreateBookRequest.class)))
-                .thenThrow(new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                        "Error: El usuario con ID 1 no existe."));
-
-        mockMvc.perform(post("/api/books")
-                        .header("Authorization", AUTH_HEADER)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(VALID_BOOK_JSON))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value("Error: El usuario con ID 1 no existe."));
     }
 
     // ---------- 401 / 404 / 409 ----------
@@ -173,7 +165,7 @@ class GlobalExceptionHandlerTest {
 
     @Test
     void missingBook_returns404() throws Exception {
-        when(bookService.getBookById(999L))
+        when(bookService.getBookById(999L, "testuser"))
                 .thenThrow(new ResponseStatusException(HttpStatus.NOT_FOUND,
                         "Error: El libro con ID 999 no existe"));
 
@@ -267,7 +259,7 @@ class GlobalExceptionHandlerTest {
 
     @Test
     void unexpectedRuntimeException_onUpdate_returns500() throws Exception {
-        when(bookService.updateBook(anyLong(), any(CreateBookRequest.class)))
+        when(bookService.updateBook(anyLong(), any(CreateBookRequest.class), any()))
                 .thenThrow(new RuntimeException("boom"));
 
         mockMvc.perform(put("/api/books/1")
@@ -282,20 +274,20 @@ class GlobalExceptionHandlerTest {
 
     @Test
     void bookWithoutAvailableField_isAccepted() throws Exception {
-        when(bookService.addBook(any(CreateBookRequest.class)))
+        when(bookService.addBook(any(CreateBookRequest.class), any()))
                 .thenReturn(Book.builder().id(1L).title("T").available(true).build());
 
         mockMvc.perform(post("/api/books")
                         .header("Authorization", AUTH_HEADER)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"title\":\"T\",\"author\":\"A\",\"isbn\":\"1234567890\","
-                                + "\"readingStatus\":\"READING\",\"format\":\"EBOOK\",\"userId\":1}"))
+                                + "\"readingStatus\":\"READING\",\"format\":\"EBOOK\"}"))
                 .andExpect(status().isOk());
     }
 
     @Test
     void existingBook_returns200() throws Exception {
-        when(bookService.getBookById(1L)).thenReturn(Book.builder().id(1L).title("Test Book").build());
+        when(bookService.getBookById(1L, "testuser")).thenReturn(Book.builder().id(1L).title("Test Book").build());
 
         mockMvc.perform(get("/api/books/1").header("Authorization", AUTH_HEADER))
                 .andExpect(status().isOk())
@@ -307,6 +299,45 @@ class GlobalExceptionHandlerTest {
         mockMvc.perform(get("/api/books/1"))
                 .andExpect(status().isForbidden());
 
-        verify(bookService, never()).getBookById(anyLong());
+        verify(bookService, never()).getBookById(anyLong(), any());
+    }
+
+    // ---------- Propiedad: el usuario sale del token, no del body ----------
+
+    @Test
+    void createBook_usesUsernameFromToken_andIgnoresUserIdInBody() throws Exception {
+        when(bookService.addBook(any(CreateBookRequest.class), eq("testuser")))
+                .thenReturn(Book.builder().id(1L).title("T").available(true).build());
+
+        // Un cliente antiguo (o malicioso) que todavía envía userId: se ignora y no rompe la petición.
+        mockMvc.perform(post("/api/books")
+                        .header("Authorization", AUTH_HEADER)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"T\",\"author\":\"A\",\"isbn\":\"1234567890\","
+                                + "\"readingStatus\":\"READING\",\"format\":\"EBOOK\",\"userId\":2}"))
+                .andExpect(status().isOk());
+
+        verify(bookService).addBook(any(CreateBookRequest.class), eq("testuser"));
+    }
+
+    @Test
+    void listBooks_passesUsernameFromToken() throws Exception {
+        when(bookService.getAllBooks(any(), eq("testuser"), any()))
+                .thenReturn(new PageImpl<>(List.of()));
+
+        mockMvc.perform(get("/api/books").header("Authorization", AUTH_HEADER))
+                .andExpect(status().isOk());
+
+        verify(bookService).getAllBooks(any(), eq("testuser"), any());
+    }
+
+    @Test
+    void deleteOtherUsersBook_returns404() throws Exception {
+        doThrow(new ResponseStatusException(HttpStatus.NOT_FOUND, "Error: El libro con ID 7 no existe"))
+                .when(bookService).deleteById(7L, "testuser");
+
+        mockMvc.perform(delete("/api/books/7").header("Authorization", AUTH_HEADER))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.message").value("Error: El libro con ID 7 no existe"));
     }
 }
