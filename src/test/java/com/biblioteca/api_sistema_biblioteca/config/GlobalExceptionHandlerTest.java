@@ -195,7 +195,7 @@ class GlobalExceptionHandlerTest {
     @Test
     void unstorableData_returns400NotDuplicate() throws Exception {
         // SQLState 22021: p. ej. un carácter NUL en el título, que PostgreSQL no puede guardar.
-        when(bookService.addBook(any(CreateBookRequest.class)))
+        when(bookService.addBook(any(CreateBookRequest.class), any()))
                 .thenThrow(dataIntegrityViolation("22021", "invalid byte sequence for encoding \"UTF8\": 0x00"));
 
         mockMvc.perform(post("/api/books")
@@ -209,7 +209,7 @@ class GlobalExceptionHandlerTest {
     @Test
     void otherIntegrityViolation_returns500WithoutSqlDetails() throws Exception {
         // SQLState 23502: NOT NULL violado, es un error del servidor y no un duplicado.
-        when(bookService.addBook(any(CreateBookRequest.class)))
+        when(bookService.addBook(any(CreateBookRequest.class), any()))
                 .thenThrow(dataIntegrityViolation("23502", "null value in column \"user_id\" violates not-null constraint"));
 
         mockMvc.perform(post("/api/books")
@@ -223,7 +223,7 @@ class GlobalExceptionHandlerTest {
     @Test
     void concurrentUpdate_returns409() throws Exception {
         // Otra petición guardó el libro entre la lectura y el guardado de esta (@Version no coincide).
-        when(bookService.updateBook(anyLong(), any(CreateBookRequest.class)))
+        when(bookService.updateBook(anyLong(), any(CreateBookRequest.class), any()))
                 .thenThrow(new ObjectOptimisticLockingFailureException(Book.class, 1L));
 
         mockMvc.perform(put("/api/books/1")
