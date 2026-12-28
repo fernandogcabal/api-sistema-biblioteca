@@ -13,8 +13,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.util.List;
-
 @Service
 public class BookService {
 
@@ -26,24 +24,23 @@ public class BookService {
         this.userRepository = userRepository;
     }
 
-    // 💡 Modificamos el mét0do para que reciba un parámetro opcional 'title'
-    public Page<Book> getAllBooks(String title, Pageable pageable) {
+    // Solo devuelve los libros del usuario autenticado (username sale del token JWT).
+    public Page<Book> getAllBooks(String title, String username, Pageable pageable) {
         String normalizedTitle = title == null ? null : title.trim();
-        if (normalizedTitle != null && !normalizedTitle.trim().isEmpty()) {
-            return bookRepository.findByTitleContainingIgnoreCase(normalizedTitle, pageable);
+        if (normalizedTitle != null && !normalizedTitle.isEmpty()) {
+            return bookRepository.findByUserUsernameAndTitleContainingIgnoreCase(username, normalizedTitle, pageable);
         }
-        return bookRepository.findAll(pageable);
+        return bookRepository.findByUserUsername(username, pageable);
     }
 
-    public Book getBookById(Long id) {
-        return bookRepository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
-                        "Error: El libro con ID " + id + " no existe"));
+    public Book getBookById(Long id, String username) {
+        return findOwnedBook(id, username);
     }
 
-    public Book addBook(CreateBookRequest request) {
-        User owner = userRepository.findById(request.getUserId())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Error: El usuario con ID " + request.getUserId() + " no existe."));
+    public Book addBook(CreateBookRequest request, String username) {
+        User owner = userRepository.findByUsername(username)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED,
+                        "Error: El usuario del token no existe."));
 
         // 💡 Corregido usando .valueOf() para convertir de String a Enum
         Book bookEntity = Book.builder()
@@ -59,16 +56,13 @@ public class BookService {
         return bookRepository.save(bookEntity);
     }
 
-    public void deleteById(Long id){
-        bookRepository.deleteById(id);
+    public void deleteById(Long id, String username) {
+        Book book = findOwnedBook(id, username);
+        bookRepository.delete(book);
     }
 
-    public Book updateBook(Long id, CreateBookRequest request) {
-        Book existingBook = bookRepository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Error: El libro con ID " + id + " no existe."));
-
-        User owner = userRepository.findById(request.getUserId())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Error: Usuario no encontrado."));
+    public Book updateBook(Long id, CreateBookRequest request, String username) {
+        Book existingBook = findOwnedBook(id, username);
 
         existingBook.setTitle(request.getTitle());
         existingBook.setAuthor(request.getAuthor());
@@ -78,8 +72,16 @@ public class BookService {
         if (request.getAvailable() != null) { // si no se envía, se conserva el valor actual
             existingBook.setAvailable(request.getAvailable());
         }
-        existingBook.setUser(owner);
+        // El dueño no cambia nunca en una actualización.
 
         return bookRepository.save(existingBook);
+    }
+
+    // Busca el libro solo entre los del usuario. Si existe pero es de otro usuario, también da 404:
+    // así no se revela que ese ID existe.
+    private Book findOwnedBook(Long id, String username) {
+        return bookRepository.findByIdAndUserUsername(id, username)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
+                        "Error: El libro con ID " + id + " no existe"));
     }
 }

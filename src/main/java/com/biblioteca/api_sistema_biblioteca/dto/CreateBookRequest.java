@@ -7,7 +7,6 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
 
@@ -38,7 +37,4 @@ public class CreateBookRequest {
     // Opcional: Boolean (no boolean) para que Jackson acepte peticiones sin este campo.
     // null = no enviado. BookService aplica el valor por defecto (true al crear, el actual al actualizar).
     private Boolean available;
-
-    @NotNull(message = "El ID del usuario es obligatorio.")
-    private Long userId; // ¡La clave! Aquí nos dirán a qué usuario le pertenece el libro
 }
