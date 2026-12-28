@@ -1,4 +1,5 @@
 package com.biblioteca.api_sistema_biblioteca.config;
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -22,6 +23,17 @@ public class SecurityConfig {
 
     public SecurityConfig(JwtAuthenticationFilter jwtAuthFilter) {
         this.jwtAuthFilter = jwtAuthFilter;
+    }
+
+    // JwtAuthenticationFilter es un @Component, así que Spring Boot también lo registraría como
+    // filtro de servlet normal, además de dentro de la cadena de Spring Security. Si esa copia corre
+    // antes que la cadena, Spring Security reinicia el contexto y la copia de la cadena se salta
+    // (OncePerRequestFilter "ya se ejecutó") → 403. Lo desactivamos: solo debe correr en la cadena.
+    @Bean
+    public FilterRegistrationBean<JwtAuthenticationFilter> jwtFilterRegistration(JwtAuthenticationFilter filter) {
+        FilterRegistrationBean<JwtAuthenticationFilter> registration = new FilterRegistrationBean<>(filter);
+        registration.setEnabled(false);
+        return registration;
     }
 
     @Bean

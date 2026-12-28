@@ -8,6 +8,8 @@ import com.biblioteca.api_sistema_biblioteca.repository.UserRepository;
 import com.biblioteca.api_sistema_biblioteca.util.ValidationUtil;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.nio.CharBuffer;
 import java.nio.charset.StandardCharsets;
@@ -47,8 +49,12 @@ public class UserService {
     }
 
     public AuthResponse loginUser(LoginRequest request) {
+        if (request.getPassword() == null || request.getPassword().length == 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Password is required");
+        }
+
         User user = userRepository.findByUsername(request.getUsername())
-                .orElseThrow(() -> new RuntimeException("Invalid credentials"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid credentials"));
 
         byte[] passwordBytes = StandardCharsets.UTF_8.encode(CharBuffer.wrap(request.getPassword())).array();
         String rawPassword = new String(passwordBytes, StandardCharsets.UTF_8);
@@ -59,7 +65,7 @@ public class UserService {
         Arrays.fill(request.getPassword(), '0');
 
         if (!matches) {
-            throw new RuntimeException("Invalid credentials");
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid credentials");
         }
 
         String token = jwtService.generateToken(user.getUsername());
@@ -72,7 +78,7 @@ public class UserService {
      */
     public User findByUsername(String username) {
         return userRepository.findByUsername(username)
-                .orElseThrow(() -> new RuntimeException("User not found"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
     }
 
     /**
@@ -82,7 +88,7 @@ public class UserService {
     public User updateUser(String currentUsername, UserRegisterRequest request) {
         // 1. Buscar el usuario existente en la base de datos
         User existingUser = userRepository.findByUsername(currentUsername)
-                .orElseThrow(() -> new RuntimeException("User not found"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
 
         ValidationUtil.validateUsername(request.getUsername());
         ValidationUtil.validateEmail(request.getEmail());

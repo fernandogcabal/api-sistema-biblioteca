@@ -45,6 +45,15 @@ public class Book {
     @JoinColumn(name = "user_id", nullable = false)
     private User user;
 
+    // Bloqueo optimista: Hibernate guarda con "UPDATE ... WHERE version = ?" y lo incrementa.
+    // Si otra petición guardó el libro entre nuestra lectura y nuestro guardado, no se actualiza
+    // ninguna fila y se lanza ObjectOptimisticLockingFailureException (-> 409), en vez de
+    // sobrescribir en silencio sus cambios (p. ej. un "available" que no enviamos).
+    // "default 0" rellena las filas que ya existen cuando ddl-auto=update añade la columna.
+    @Version
+    @Column(nullable = false, columnDefinition = "bigint default 0")
+    private long version;
+
     // 💡 CAMPO 1: Fecha de Creación automática
     @CreatedDate
     @Column(name = "created_at", updatable = false, nullable = false)

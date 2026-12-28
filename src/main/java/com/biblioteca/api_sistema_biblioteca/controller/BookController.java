@@ -35,6 +35,11 @@ public class BookController {
         Page<Book> books = bookService.getAllBooks(title, pageable);
         return ResponseEntity.ok(books);
     }
+    @GetMapping("/{id}")
+    public ResponseEntity<Book> getBookById(@PathVariable Long id) {
+        Book book = bookService.getBookById(id);
+        return ResponseEntity.ok(book);
+    }
 
     @PostMapping // Le dice a Spring que intercepte las peticiones HTTP POST a /api/books
     public Book createBook(@Valid @RequestBody CreateBookRequest request) {

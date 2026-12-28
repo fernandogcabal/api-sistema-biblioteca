@@ -35,7 +35,9 @@ public class CreateBookRequest {
     @NotBlank(message = "El formato es obligatorio.")
     private String format;
 
-    private boolean available;
+    // Opcional: Boolean (no boolean) para que Jackson acepte peticiones sin este campo.
+    // null = no enviado. BookService aplica el valor por defecto (true al crear, el actual al actualizar).
+    private Boolean available;
 
     @NotNull(message = "El ID del usuario es obligatorio.")
     private Long userId; // ¡La clave! Aquí nos dirán a qué usuario le pertenece el libro
