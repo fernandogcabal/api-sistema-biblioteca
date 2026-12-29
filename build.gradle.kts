@@ -40,6 +40,9 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-data-jpa")
     // Driver oficial para hablar con PostgreSQL
     runtimeOnly("org.postgresql:postgresql")
+    // Migraciones versionadas del esquema (src/main/resources/db/migration)
+    implementation("org.springframework.boot:spring-boot-starter-flyway")
+    runtimeOnly("org.flywaydb:flyway-database-postgresql")
     // Herramientas de criptografía de Spring Security
     implementation("org.springframework.security:spring-security-crypto")
 

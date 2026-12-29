@@ -27,7 +27,8 @@ spring.datasource.password=${POSTGRES_PASSWORD:}
 spring.datasource.driver-class-name=org.postgresql.Driver
 
 # Dev JPA settings
-spring.jpa.hibernate.ddl-auto=update
+# Flyway creates and updates the schema (db/migration); Hibernate only checks that it matches the entities
+spring.jpa.hibernate.ddl-auto=validate
 spring.jpa.show-sql=true
 
 # NOTES:

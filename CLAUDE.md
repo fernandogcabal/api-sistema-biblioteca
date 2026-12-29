@@ -27,6 +27,14 @@ docker compose up -d           # local PostgreSQL (needs POSTGRES_PASSWORD in .e
 - `model/` JPA entities `Book`, `User`; `model/enums/` `ReadingStatus`, `BookFormat`
 - `dto/` request/response objects; `util/ValidationUtil` manual checks (throws `IllegalArgumentException`)
 
+## Database schema
+
+- Flyway owns the schema: `src/main/resources/db/migration/V<n>__description.sql`. Every profile uses
+  `ddl-auto=validate`, so an entity change that affects the schema needs a new migration.
+- Never edit a migration that is already on `main`; add the next version instead.
+- Adding a value to `ReadingStatus` or `BookFormat` also needs a migration (CHECK constraints on `books`).
+- `./gradlew build` does not run the migrations (no test uses a database); start the app to check them.
+
 ## Error handling conventions
 
 Errors thrown by controllers and services go through `GlobalExceptionHandler` and return JSON
