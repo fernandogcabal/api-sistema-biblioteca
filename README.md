@@ -9,7 +9,7 @@ The application implements JWT-based authentication, database persistence with P
 ## 🛠️ Tech Stack & Architecture
 
 * **Language & Framework:** Java 21, Spring Boot 4.1
-* **Database & Persistence:** PostgreSQL, Spring Data JPA / Hibernate
+* **Database & Persistence:** PostgreSQL, Spring Data JPA / Hibernate, Flyway migrations
 * **Security:** Spring Security & JWT (JSON Web Tokens)
 * **Validation & Error Handling:** Jakarta Bean Validation & Centralized `@RestControllerAdvice`
 * **API Documentation:** OpenAPI / Swagger UI (springdoc)
@@ -138,11 +138,25 @@ The commands below are for macOS and Linux.
    ./gradlew bootRun
    ```
 
-The API will start at `http://localhost:8080`. With the `dev` profile, Hibernate creates and updates the tables automatically. CORS allows requests from the Angular dev server at `http://localhost:4200`.
+The API will start at `http://localhost:8080`. Flyway creates the tables on the first start (see [Database Migrations](#database-migrations)). CORS allows requests from the Angular dev server at `http://localhost:4200`.
 
 ### Production Profile
 
-`application-prod.properties` is not included in the repository, so you must provide your own configuration for the `prod` profile. If it uses `spring.jpa.hibernate.ddl-auto=validate`, apply schema changes manually before deploying. For example, databases created before optimistic locking was added need:
+`application-prod.properties` is not included in the repository, so you must provide your own configuration for the `prod` profile. Keep `spring.jpa.hibernate.ddl-auto=validate`: Flyway applies the schema changes at startup, so nothing has to be run by hand on a new database.
+
+### Database Migrations
+
+The schema is defined by versioned SQL files in `src/main/resources/db/migration`. At startup, Flyway runs the ones the database does not have yet and records them in the `flyway_schema_history` table. Hibernate then checks that the tables match the entities.
+
+To change the schema, add a new file (`V2__description.sql`, `V3__...`). Never edit a migration that has already been applied: Flyway compares checksums and the application will not start.
+
+**Databases created before Flyway was added** already have the tables but no history, so the application fails with `Found non-empty schema(s) ... but no schema history table`. Start it once with this variable to mark the database as being at V1 and keep its data:
+
+```bash
+SPRING_FLYWAY_BASELINE_ON_MIGRATE=true ./gradlew bootRun
+```
+
+For a deployed application, set the same variable for its first start only. The existing tables must already match V1. In particular, databases created before optimistic locking was added need this first:
 
 ```sql
 ALTER TABLE books ADD COLUMN version bigint DEFAULT 0 NOT NULL;

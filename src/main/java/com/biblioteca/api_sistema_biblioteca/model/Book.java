@@ -49,7 +49,7 @@ public class Book {
     // Si otra petición guardó el libro entre nuestra lectura y nuestro guardado, no se actualiza
     // ninguna fila y se lanza ObjectOptimisticLockingFailureException (-> 409), en vez de
     // sobrescribir en silencio sus cambios (p. ej. un "available" que no enviamos).
-    // "default 0" rellena las filas que ya existen cuando ddl-auto=update añade la columna.
+    // La columna (con "default 0") se crea en la migración V1 de Flyway.
     @Version
     @Column(nullable = false, columnDefinition = "bigint default 0")
     private long version;
