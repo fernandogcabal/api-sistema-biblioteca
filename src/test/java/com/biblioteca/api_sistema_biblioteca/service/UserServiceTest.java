@@ -209,6 +209,29 @@ class UserServiceTest {
     }
 
     @Test
+    void testUpdateUser_NewPasswordStartingWithZero() {
+        UserRegisterRequest updateRequest = new UserRegisterRequest();
+        updateRequest.setUsername("testuser");
+        updateRequest.setEmail("test@example.com");
+        updateRequest.setPassword("0newPassword123".toCharArray());
+
+        when(userRepository.findByUsername("testuser")).thenReturn(Optional.of(testUser));
+        when(userRepository.save(any(User.class))).thenReturn(testUser);
+        when(jwtService.generateToken("testuser")).thenReturn("token");
+
+        userService.updateUser("testuser", updateRequest);
+
+        LoginRequest loginRequest = new LoginRequest();
+        loginRequest.setUsername("testuser");
+        loginRequest.setPassword("0newPassword123".toCharArray());
+
+        AuthResponse response = assertDoesNotThrow(() -> userService.loginUser(loginRequest));
+
+        assertNotNull(response);
+        verify(jwtService).generateToken("testuser");
+    }
+
+    @Test
     void testUpdateUser_UserNotFound() {
         UserRegisterRequest updateRequest = new UserRegisterRequest();
         updateRequest.setUsername("newusername");
