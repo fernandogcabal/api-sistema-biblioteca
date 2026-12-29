@@ -96,7 +96,7 @@ public class UserService {
         existingUser.setUsername(request.getUsername());
         existingUser.setEmail(request.getEmail());
 
-        if (request.getPassword() != null && request.getPassword().length > 0 && request.getPassword()[0] != '0') {
+        if (request.getPassword() != null && request.getPassword().length > 0) {
             ValidationUtil.validatePassword(request.getPassword());
             
             byte[] passwordBytes = StandardCharsets.UTF_8.encode(CharBuffer.wrap(request.getPassword())).array();
