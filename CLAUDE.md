@@ -27,8 +27,6 @@ docker compose up -d           # local PostgreSQL (needs POSTGRES_PASSWORD in .e
 - `model/` JPA entities `Book`, `User`; `model/enums/` `ReadingStatus`, `BookFormat`
 - `dto/` request/response objects; `util/ValidationUtil` manual checks (throws `IllegalArgumentException`)
 
-The README's structure section is outdated (there is no `AuthController` or `security/` package).
-
 ## Error handling conventions
 
 Errors thrown by controllers and services go through `GlobalExceptionHandler` and return JSON
