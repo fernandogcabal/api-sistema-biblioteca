@@ -193,6 +193,24 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
+    void duplicateIsbnForSameUser_returns409WithoutSqlDetails() throws Exception {
+        // El ISBN es único por usuario: la restricción (user_id, isbn) se crea en la migración V2.
+        when(bookService.addBook(any(CreateBookRequest.class), eq("testuser")))
+                .thenThrow(dataIntegrityViolation("23505",
+                        "duplicate key value violates unique constraint \"uk_books_user_isbn\""));
+
+        mockMvc.perform(post("/api/books")
+                        .header("Authorization", AUTH_HEADER)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(VALID_BOOK_JSON))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.status").value(409))
+                .andExpect(jsonPath("$.error").value("Conflict"))
+                .andExpect(jsonPath("$.message")
+                        .value("El recurso entra en conflicto con datos existentes (valor duplicado)"));
+    }
+
+    @Test
     void unstorableData_returns400NotDuplicate() throws Exception {
         // SQLState 22021: p. ej. un carácter NUL en el título, que PostgreSQL no puede guardar.
         when(bookService.addBook(any(CreateBookRequest.class), any()))
