@@ -18,7 +18,9 @@ import java.time.LocalDateTime;
 @AllArgsConstructor
 @Entity
 @EntityListeners(AuditingEntityListener.class) // 💡 Activa el "oyente" de eventos de auditoría para esta tabla
-@Table(name = "books")
+@Table(name = "books",
+uniqueConstraints = @UniqueConstraint(name = "uk_books_user_isbn", columnNames = {"user_id", "isbn"}
+))
 public class Book {
 
     @Id
@@ -28,7 +30,7 @@ public class Book {
     private String title;
     private String author;
 
-    @Column(unique = true, length = 20)
+    @Column(length = 20)
     private String isbn;
 
     @Enumerated(EnumType.STRING)
